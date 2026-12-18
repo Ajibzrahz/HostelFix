@@ -18,8 +18,10 @@ const resend = (email: string) =>
 const lastLink = () => {
   const calls = jest.mocked(sendEmail).mock.calls;
   const text = calls[calls.length - 1][0].text ?? "";
+
   const url = new URL(text.match(/https?:\/\/\S+/)![0]);
-  return url.pathname + url.search;
+
+  return `/api/v1/auth/verify-email${url.search}`;
 };
 
 describe("email verification", () => {
@@ -82,6 +84,21 @@ describe("email verification", () => {
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe("INVALID_VERIFICATION_LINK");
   });
+
+  it("accepts a verification link when the account is already verified", async () => {
+    await register();
+
+    const link = lastLink();
+
+    const firstAttempt = await request(app).get(link);
+    expect(firstAttempt.status).toBe(200);
+
+    const secondAttempt = await request(app).get(link);
+    expect(secondAttempt.status).toBe(200);
+    expect(secondAttempt.body.message).toBe(
+      "Email verified successfully. You can now log in.",
+    );
+  });
 });
 
 describe("resending the verification email", () => {
@@ -138,5 +155,27 @@ describe("when the email provider fails", () => {
     expect(res.status).toBe(201);
     expect(res.body.message).toMatch(/could not send/i);
     expect(await User.countDocuments({ email: body.email })).toBe(1);
+  });
+
+  it("returns 200 when resending fails to deliver the verification email", async () => {
+    await register();
+
+    // Clear the registration email call.
+    jest.mocked(sendEmail).mockClear();
+
+    // Simulate the email provider failing during resend.
+    jest.mocked(sendEmail).mockRejectedValueOnce(new Error("provider down"));
+
+    const res = await resend(body.email);
+
+    expect(res.status).toBe(200);
+    expect(res.body.message).toBe(
+      "If that account exists and is not verified, a new link has been sent.",
+    );
+    expect(sendEmail).toHaveBeenCalledTimes(1);
+
+    const user = await User.findOne({ email: body.email });
+
+    expect(user?.isEmailVerified).toBe(false);
   });
 });

@@ -35,3 +35,13 @@ export async function loginAs(role: UserRole = "student") {
   }
   return { agent, user };
 }
+
+export async function getCurrentUser(agent: ReturnType<typeof request.agent>) {
+  const res = await agent.get("/api/v1/auth/me");
+  if (res.status !== 200) {
+    throw new Error(
+      `Failed to get current user with ${res.status}: ${JSON.stringify(res.body)}`,
+    );
+  }
+  return res.body;
+}

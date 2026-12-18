@@ -119,6 +119,19 @@ describe("updating hostels", () => {
 });
 
 describe("reading rooms", () => {
+  it("serializes a room with id instead of _id", () => {
+    const room = new Room({
+      hostel: new mongoose.Types.ObjectId(),
+      roomNumber: "A1",
+    });
+
+    const json = room.toJSON();
+
+    expect(String(json.id)).toBe(room.id);
+    expect(json).not.toHaveProperty("_id");
+    expect(json).not.toHaveProperty("__v");
+  });
+
   it("lists rooms and filters by hostel", async () => {
     const { agent } = await loginAs("student");
     const a = await createHostel("Hostel A");
@@ -133,6 +146,16 @@ describe("reading rooms", () => {
     expect(all.status).toBe(200);
     expect(all.body.total).toBe(3);
     expect(filtered.body.total).toBe(2);
+  });
+
+  it("returns 404 for an unknown hostel when filtering", async () => {
+    const { agent } = await loginAs("student");
+    const nonExistentId = new mongoose.Types.ObjectId().toString();
+
+    const res = await agent.get(`/api/v1/hostels/${nonExistentId}/rooms`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("HOSTEL_NOT_FOUND");
   });
 
   it("returns 400 for an invalid limit", async () => {
@@ -154,6 +177,7 @@ describe("reading rooms", () => {
     expect(found.status).toBe(200);
     expect(found.body.room.roomNumber).toBe("R1");
     expect(missing.status).toBe(404);
+    expect(missing.body.error.code).toBe("NOT_FOUND");
   });
 });
 

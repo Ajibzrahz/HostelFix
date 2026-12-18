@@ -3,6 +3,7 @@ import request from "supertest";
 import app from "../../src/app";
 import { loginAs } from "../helpers/auth";
 import { createRoom, createTicket } from "../helpers/factories";
+import Ticket from "../../src/modules/tickets/ticket-model";
 
 const ticketBody = (room: string) => ({
   title: "Leaking tap in the room",
@@ -142,6 +143,37 @@ describe("ticket ownership", () => {
     expect(res.status).toBe(200);
   });
 
+  it("returns 404 TICKET_NOT_FOUND when updating a non-existent ticket", async () => {
+    const { agent } = await loginAs("student");
+    const nonExistentId = new mongoose.Types.ObjectId().toString();
+
+    const res = await agent
+      .patch(`/api/v1/tickets/${nonExistentId}`)
+      .send({ description: "The tap has been dripping since Tuesday." });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("TICKET_NOT_FOUND");
+  });
+
+  it("returns 404 TICKET_NOT_FOUND when the ticket disappears during update", async () => {
+    const { agent, user: ticketOwner } = await loginAs("student");
+    const ticket = await createTicket({ reportedBy: ticketOwner._id });
+    const updateSpy = jest
+      .spyOn(Ticket, "findByIdAndUpdate")
+      .mockResolvedValue(null);
+
+    try {
+      const res = await agent
+        .patch(`/api/v1/tickets/${ticket.id}`)
+        .send({ description: "The tap has been dripping since Tuesday." });
+
+      expect(res.status).toBe(404);
+      expect(res.body.error.code).toBe("TICKET_NOT_FOUND");
+    } finally {
+      updateSpy.mockRestore();
+    }
+  });
+
   it("returns 403 when a student updates another student's ticket", async () => {
     const { agent: userAgent } = await loginAs("student");
     const { user: ada } = await loginAs("student");
@@ -184,6 +216,18 @@ describe("ticket ownership", () => {
     expect(res.status).toBe(400);
   });
 
+  it("returns 404 TICKET_NOT_FOUND when updating the status of a non-existent ticket", async () => {
+    const { agent } = await loginAs("student");
+    const nonExistentId = new mongoose.Types.ObjectId().toString();
+
+    const res = await agent
+      .patch(`/api/v1/tickets/${nonExistentId}/status`)
+      .send({ status: "closed" });
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("TICKET_NOT_FOUND");
+  });
+
   it("lets staff open any ticket", async () => {
     const { user: ticketOwner } = await loginAs("student");
     const { agent: staff } = await loginAs("staff");
@@ -222,5 +266,15 @@ describe("ticket ownership", () => {
 
     expect(res.status).toBe(204);
     expect(getTicket.status).toBe(404);
+  });
+
+  it("returns 404 TICKET_NOT_FOUND when deleting a non-existent ticket", async () => {
+    const { agent } = await loginAs("admin");
+    const nonExistentId = new mongoose.Types.ObjectId().toString();
+
+    const res = await agent.delete(`/api/v1/tickets/${nonExistentId}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("TICKET_NOT_FOUND");
   });
 });

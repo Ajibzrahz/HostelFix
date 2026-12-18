@@ -1,7 +1,9 @@
 import {
   createUserSchema,
+  getUserSchema,
   loginSchema,
   resendVerificationSchema,
+  updateUserSchema,
   verifyEmailSchema,
 } from "../../src/modules/users/user-schema";
 import {
@@ -61,6 +63,25 @@ describe("createUserSchema", () => {
 
   it("rejects missing fields", () => {
     expect(parse({}).success).toBe(false);
+  });
+  it("returns the required email error when email is missing", () => {
+    const result = createUserSchema.safeParse({
+      body: {
+        name: "John Doe",
+        password: "password123",
+        passwordConfirmation: "password123",
+      },
+    });
+
+    expect(result.success).toBe(false);
+
+    if (!result.success) {
+      const emailIssue = result.error.issues.find(
+        (issue) => issue.path.join(".") === "body.email",
+      );
+
+      expect(emailIssue?.message).toBe("Email is required");
+    }
   });
 });
 
@@ -207,5 +228,64 @@ describe("room schemas", () => {
       updateRoomSchema.safeParse({ params: { roomId: id }, body: { floor: 3 } })
         .success,
     ).toBe(true);
+  });
+});
+
+describe("updateUserSchema", () => {
+  const parse = (body: unknown) => updateUserSchema.safeParse({ body });
+
+  it("accepts a name update", () => {
+    const result = parse({ name: "  Ada Updated  " });
+
+    expect(result.success).toBe(true);
+    expect(result.data?.body.name).toBe("Ada Updated");
+  });
+
+  it("accepts an email update and lowercases it", () => {
+    const result = parse({ email: "ADA@TEST.COM" });
+
+    expect(result.success).toBe(true);
+    expect(result.data?.body.email).toBe("ada@test.com");
+  });
+
+  it("accepts updating both fields", () => {
+    expect(
+      parse({
+        name: "Ada Updated",
+        email: "ada.updated@test.com",
+      }).success,
+    ).toBe(true);
+  });
+
+  it("rejects an empty update", () => {
+    expect(parse({}).success).toBe(false);
+  });
+
+  it("rejects an invalid email", () => {
+    expect(parse({ email: "not-an-email" }).success).toBe(false);
+  });
+
+  it("rejects an empty name", () => {
+    expect(parse({ name: "   " }).success).toBe(false);
+  });
+
+  it("rejects unknown fields", () => {
+    expect(parse({ role: "admin" }).success).toBe(false);
+  });
+});
+
+describe("getUserSchema", () => {
+  const validId = "6ae3a1f39f4a9f72a8a37c86";
+
+  it("accepts a valid MongoDB ObjectId", () => {
+    expect(
+      getUserSchema.safeParse({ params: { userId: validId } }).success,
+    ).toBe(true);
+  });
+
+  it("rejects an invalid MongoDB ObjectId", () => {
+    expect(
+      getUserSchema.safeParse({ params: { userId: "invalid-id" } }).success,
+    ).toBe(false);
   });
 });

@@ -61,6 +61,16 @@ describe("hostels", () => {
 
     expect(res.status).toBe(204);
   });
+
+  it("returns 404 HOSTEL_NOT_FOUND when deleting a non-existent hostel", async () => {
+    const { agent } = await loginAs("admin");
+    const nonExistentId = new mongoose.Types.ObjectId().toString();
+
+    const res = await agent.delete(`/api/v1/hostels/${nonExistentId}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("HOSTEL_NOT_FOUND");
+  });
 });
 
 describe("rooms", () => {
@@ -156,6 +166,16 @@ describe("rooms", () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("ROOM_HAS_TICKETS");
+  });
+
+  it("returns 404 ROOM_NOT_FOUND when deleting a non-existent room", async () => {
+    const { agent } = await loginAs("staff");
+    const nonExistentId = new mongoose.Types.ObjectId().toString();
+
+    const res = await agent.delete(`/api/v1/rooms/${nonExistentId}`);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
   });
 
   it("frees the hostel for deletion once its last room is deleted", async () => {

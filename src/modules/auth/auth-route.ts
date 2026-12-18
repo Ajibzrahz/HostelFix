@@ -19,7 +19,6 @@ import {
   loginLimiter,
   registerLimiter,
 } from "../../middleware/rate-limit";
-import deserializeUser from "../../middleware/deserializeUser";
 import requireUser from "../../middleware/require-user";
 
 const router = Router();

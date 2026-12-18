@@ -17,7 +17,7 @@ export const updateUserHandler = async (
   res: Response,
 ) => {
   const user = await userService.updateUser(
-    String(req.params.userId),
+    String(res.locals.user.sub),
     req.body,
   );
 

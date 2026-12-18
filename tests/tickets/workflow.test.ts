@@ -1,6 +1,8 @@
 import request from "supertest";
 import { loginAs } from "../helpers/auth";
 import { createTicket } from "../helpers/factories";
+import Ticket from "../../src/modules/tickets/ticket-model";
+import mongoose from "mongoose";
 
 type Agent = ReturnType<typeof request.agent>;
 
@@ -30,6 +32,16 @@ describe("assigning a ticket", () => {
       to: "assigned",
       changedBy: staff.id,
     });
+  });
+
+  it("returns 404 TICKET_NOT_FOUND for an unknown ticket", async () => {
+    const { agent, user: staff } = await loginAs("staff");
+    const nonExistentId = new mongoose.Types.ObjectId().toString();
+
+    const res = await assign(agent, nonExistentId, staff.id);
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("TICKET_NOT_FOUND");
   });
 
   it("returns 400 INVALID_ASSIGNEE when the assignee is a student", async () => {
@@ -107,6 +119,34 @@ describe("changing status", () => {
 
     expect(res.status).toBe(409);
     expect(res.body.error.code).toBe("INVALID_TRANSITION");
+  });
+
+  it("returns 409 INVALID_TRANSITION when the ticket changes during the update", async () => {
+    const { user: student } = await loginAs("student");
+    const { agent } = await loginAs("staff");
+    const ticket = await createTicket({
+      reportedBy: student._id,
+      status: "assigned",
+    });
+    const updateSpy = jest
+      .spyOn(Ticket, "findOneAndUpdate")
+      .mockResolvedValue(null);
+
+    try {
+      const res = await setStatus(agent, ticket.id, "in_progress");
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe("INVALID_TRANSITION");
+      expect(updateSpy).toHaveBeenCalledWith(
+        { _id: ticket.id, status: "assigned" },
+        expect.objectContaining({
+          $set: { status: "in_progress" },
+        }),
+        expect.objectContaining({ returnDocument: "after" }),
+      );
+    } finally {
+      updateSpy.mockRestore();
+    }
   });
 
   it("returns 403 when staff try to close a resolved ticket", async () => {
@@ -230,6 +270,16 @@ describe("commenting", () => {
     const res = await comment(other, ticket.id, "Me too.");
 
     expect(res.status).toBe(403);
+  });
+
+  it("returns 404 TICKET_NOT_FOUND for an unknown ticket", async () => {
+    const { agent } = await loginAs("staff");
+    const nonExistentId = new mongoose.Types.ObjectId().toString();
+
+    const res = await comment(agent, nonExistentId, "A plumber is on the way.");
+
+    expect(res.status).toBe(404);
+    expect(res.body.error.code).toBe("NOT_FOUND");
   });
 
   it("returns 400 for an empty comment", async () => {

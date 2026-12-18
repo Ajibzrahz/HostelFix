@@ -67,6 +67,6 @@ export async function deleteHostel(hostelId: string) {
   }
   const hostel = await Hostel.findByIdAndDelete(hostelId);
   if (!hostel) {
-    throw new AppError(StatusCodes.NOT_FOUND, "NOT_FOUND", "Hostel not found");
+    throw new AppError(StatusCodes.NOT_FOUND, "HOSTEL_NOT_FOUND", "Hostel not found");
   }
 }

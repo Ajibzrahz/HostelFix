@@ -129,7 +129,7 @@ export const updateTicket = async (
 ) => {
   const ticket = await Ticket.findById(id);
   if (!ticket) {
-    throw new AppError(StatusCodes.NOT_FOUND, "NOT_FOUND", "Ticket not found");
+    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
   }
   assertCanAccess(ticket, actor);
 
@@ -147,7 +147,7 @@ export const updateTicket = async (
     { returnDocument: "after", runValidators: true },
   );
   if (!updated) {
-    throw new AppError(StatusCodes.NOT_FOUND, "NOT_FOUND", "Ticket not found");
+    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
   }
   return updated;
 };
@@ -156,7 +156,7 @@ export const deleteTicket = async (id: string) => {
   const ticket = await Ticket.findByIdAndDelete(id);
 
   if (!ticket) {
-    throw new AppError(StatusCodes.NOT_FOUND, "NOT_FOUND", "Ticket not found");
+    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
   }
   return ticket;
 };
@@ -184,7 +184,7 @@ export const assignTicket = async (
 
   const ticket = await Ticket.findById(id);
   if (!ticket) {
-    throw new AppError(StatusCodes.NOT_FOUND, "NOT_FOUND", "Ticket not found");
+    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
   }
   if (ticket.status === "resolved" || ticket.status === "closed") {
     throw new AppError(
@@ -222,7 +222,7 @@ export const updateTicketStatus = async (
 ) => {
   const ticket = await Ticket.findById(id);
   if (!ticket) {
-    throw new AppError(StatusCodes.NOT_FOUND, "NOT_FOUND", "Ticket not found");
+    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
   }
   assertCanAccess(ticket, actor);
 
@@ -238,19 +238,6 @@ export const updateTicketStatus = async (
     );
   }
   if (!canMakeTransition(rule.who, actor, String(ticket.reportedBy))) {
-    throw new AppError(
-      StatusCodes.FORBIDDEN,
-      "FORBIDDEN",
-      "You are not allowed to make this status change",
-    );
-  }
-
-  const allowed =
-    actor.role === "admin" ||
-    (rule.who === "staff"
-      ? actor.role === "staff"
-      : String(ticket.reportedBy) === actor.sub);
-  if (!allowed) {
     throw new AppError(
       StatusCodes.FORBIDDEN,
       "FORBIDDEN",

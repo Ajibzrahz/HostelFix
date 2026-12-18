@@ -134,4 +134,18 @@ describe("POST /api/v1/auth/login", () => {
 
     expect(res.status).toBe(401);
   });
+
+  it("returns the authenticated user's profile", async () => {
+    const { agent, user } = await loginAs("student");
+
+    const res = await agent.get("/api/v1/auth/me");
+
+    expect(res.status).toBe(200);
+    expect(res.body.user).toEqual({
+      id: user._id.toString(),
+      name: user.name,
+      email: user.email,
+      role: user.role,
+    });
+  });
 });
