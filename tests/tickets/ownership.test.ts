@@ -238,6 +238,20 @@ describe("ticket ownership", () => {
     expect(res.status).toBe(200);
   });
 
+  it("lets staff list tickets reported by different students", async () => {
+    const { user: firstStudent } = await loginAs("student");
+    const { user: secondStudent } = await loginAs("student");
+    const { agent: staff } = await loginAs("staff");
+
+    await createTicket({ reportedBy: firstStudent._id });
+    await createTicket({ reportedBy: secondStudent._id });
+
+    const res = await staff.get("/api/v1/tickets");
+
+    expect(res.status).toBe(200);
+    expect(res.body.data).toHaveLength(2);
+  });
+
   it.each(["student", "staff"] as const)(
     "returns 403 when a %s delete a ticket",
     async (role) => {

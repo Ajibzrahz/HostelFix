@@ -34,6 +34,25 @@ describe("assigning a ticket", () => {
     });
   });
 
+  it("reassigns an assigned ticket without changing its status or adding history", async () => {
+    const { user: student } = await loginAs("student");
+    const { agent: staff, user: firstStaff } = await loginAs("staff");
+    const { user: secondStaff } = await loginAs("admin");
+
+    const ticket = await createTicket({
+      reportedBy: student._id,
+      status: "assigned",
+      assignedTo: firstStaff._id,
+    });
+
+    const res = await assign(staff, ticket.id, secondStaff.id);
+
+    expect(res.status).toBe(200);
+    expect(res.body.status).toBe("assigned");
+    expect(res.body.assignedTo).toBe(secondStaff.id);
+    expect(res.body.statusHistory).toHaveLength(1);
+  });
+
   it("returns 404 TICKET_NOT_FOUND for an unknown ticket", async () => {
     const { agent, user: staff } = await loginAs("staff");
     const nonExistentId = new mongoose.Types.ObjectId().toString();
