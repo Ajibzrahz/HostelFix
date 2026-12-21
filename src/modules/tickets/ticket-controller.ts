@@ -50,7 +50,9 @@ export const updateTicketHandler = async (
 
 export const deleteTicketHandler = async (req: Request, res: Response) => {
   const ticketId = res.locals.params.id;
-  await ticketService.deleteTicket(String(ticketId));
+  const actor = res.locals.user as Actor;
+
+  await ticketService.deleteTicket(actor, String(ticketId));
   return res.status(StatusCodes.NO_CONTENT).send();
 };
 

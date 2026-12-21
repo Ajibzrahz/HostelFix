@@ -129,7 +129,11 @@ export const updateTicket = async (
 ) => {
   const ticket = await Ticket.findById(id);
   if (!ticket) {
-    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
+    throw new AppError(
+      StatusCodes.NOT_FOUND,
+      "TICKET_NOT_FOUND",
+      "Ticket not found",
+    );
   }
   assertCanAccess(ticket, actor);
 
@@ -147,17 +151,34 @@ export const updateTicket = async (
     { returnDocument: "after", runValidators: true },
   );
   if (!updated) {
-    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
+    throw new AppError(
+      StatusCodes.NOT_FOUND,
+      "TICKET_NOT_FOUND",
+      "Ticket not found",
+    );
   }
   return updated;
 };
 
-export const deleteTicket = async (id: string) => {
+export const deleteTicket = async (actor: Actor, id: string) => {
+  if (actor.role !== "admin") {
+    throw new AppError(
+      StatusCodes.FORBIDDEN,
+      "FORBIDDEN",
+      "You do not have permission to delete this ticket",
+    );
+  }
+
   const ticket = await Ticket.findByIdAndDelete(id);
 
   if (!ticket) {
-    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
+    throw new AppError(
+      StatusCodes.NOT_FOUND,
+      "TICKET_NOT_FOUND",
+      "Ticket not found",
+    );
   }
+
   return ticket;
 };
 
@@ -184,7 +205,11 @@ export const assignTicket = async (
 
   const ticket = await Ticket.findById(id);
   if (!ticket) {
-    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
+    throw new AppError(
+      StatusCodes.NOT_FOUND,
+      "TICKET_NOT_FOUND",
+      "Ticket not found",
+    );
   }
   if (ticket.status === "resolved" || ticket.status === "closed") {
     throw new AppError(
@@ -222,7 +247,11 @@ export const updateTicketStatus = async (
 ) => {
   const ticket = await Ticket.findById(id);
   if (!ticket) {
-    throw new AppError(StatusCodes.NOT_FOUND, "TICKET_NOT_FOUND", "Ticket not found");
+    throw new AppError(
+      StatusCodes.NOT_FOUND,
+      "TICKET_NOT_FOUND",
+      "Ticket not found",
+    );
   }
   assertCanAccess(ticket, actor);
 

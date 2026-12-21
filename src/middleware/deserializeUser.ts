@@ -1,5 +1,4 @@
 import { NextFunction, Request, Response } from "express";
-import { get } from "lodash";
 import env from "../config/env";
 import { verifyJwt } from "../common/utils/jwt-utils";
 import {
@@ -7,6 +6,29 @@ import {
   reIssueAccessToken,
 } from "../modules/sessions/session-service";
 import { cookieOptions } from "../common/utils/cookie-option";
+import { UserRole, ROLES } from "../modules/users/user-model";
+
+type AuthPayload = {
+  sub: string;
+  role: UserRole;
+  session: string;
+};
+
+const isAuthPayload = (decoded: unknown): decoded is AuthPayload => {
+  if (typeof decoded !== "object" || decoded === null) {
+    return false;
+  }
+
+  const payload = decoded as Record<string, unknown>;
+
+  return (
+    typeof payload.sub === "string" &&
+    payload.sub.length > 0 &&
+    typeof payload.session === "string" &&
+    payload.session.length > 0 &&
+    ROLES.includes(payload.role as UserRole)
+  );
+};
 
 const deserializeUser = async (
   req: Request,
@@ -17,9 +39,7 @@ const deserializeUser = async (
 
   if (accessToken) {
     const { decoded } = verifyJwt(accessToken, env.accessTokenSecret);
-    const sessionId = get(decoded, "session");
-
-    if (decoded && sessionId && (await isSessionValid(String(sessionId)))) {
+    if (isAuthPayload(decoded) && (await isSessionValid(decoded.session))) {
       res.locals.user = decoded;
       return next();
     }
@@ -31,7 +51,7 @@ const deserializeUser = async (
     if (newAccessToken) {
       const { decoded } = verifyJwt(newAccessToken, env.accessTokenSecret);
 
-      if (decoded) {
+      if (isAuthPayload(decoded)) {
         res.cookie("accessToken", newAccessToken, {
           ...cookieOptions,
           maxAge: env.accessTokenTtl * 1000,
