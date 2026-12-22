@@ -4,6 +4,7 @@ import app from "../../src/app";
 import { loginAs } from "../helpers/auth";
 import { createRoom, createTicket } from "../helpers/factories";
 import Ticket from "../../src/modules/tickets/ticket-model";
+import * as ticketService from "../../src/modules/tickets/ticket-service";
 
 const ticketBody = (room: string) => ({
   title: "Leaking tap in the room",
@@ -252,6 +253,25 @@ describe("ticket ownership", () => {
     expect(res.body.data).toHaveLength(2);
   });
 
+  it("only returns tickets belonging to the logged-in student", async () => {
+  const { agent, user: firstStudent } = await loginAs("student");
+  const { user: secondStudent } = await loginAs("student");
+
+  const firstTicket = await createTicket({
+    reportedBy: firstStudent._id,
+  });
+
+  await createTicket({
+    reportedBy: secondStudent._id,
+  });
+
+  const res = await agent.get("/api/v1/tickets");
+
+  expect(res.status).toBe(200);
+  expect(res.body.data).toHaveLength(1);
+  expect(res.body.data[0].id).toBe(firstTicket.id);
+});
+
   it.each(["student", "staff"] as const)(
     "returns 403 when a %s delete a ticket",
     async (role) => {
@@ -266,6 +286,23 @@ describe("ticket ownership", () => {
       expect(res.status).toBe(403);
     },
   );
+
+  it("throws 403 when a non-admin calls deleteTicket directly", async () => {
+    const { user } = await loginAs("student");
+    const ticket = await createTicket({ reportedBy: user._id });
+
+    await expect(
+      ticketService.deleteTicket(
+        { sub: user._id.toString(), role: "student" },
+        ticket.id,
+      ),
+    ).rejects.toMatchObject({
+      statusCode: 403,
+      code: "FORBIDDEN",
+    });
+
+    expect(await Ticket.findById(ticket.id)).not.toBeNull();
+  });
 
   it("allows an admin to delete a ticket", async () => {
     const { user: ticketOwner } = await loginAs("student");

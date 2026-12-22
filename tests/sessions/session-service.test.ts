@@ -40,29 +40,67 @@ describe("session-service", () => {
     ).resolves.toBeNull();
   });
 
-  it("does not reissue an access token when the refresh token is invalid", async () => {
-    jest.spyOn(jwtUtils, "verifyJwt").mockReturnValue({
-      valid: false,
-      expired: false,
-      decoded: null,
-    });
+  it("does not reissue an access token for a missing or revoked session", async () => {
+    const sessionId = new mongoose.Types.ObjectId().toString();
+    const userId = new mongoose.Types.ObjectId();
 
-    await expect(
-      reIssueAccessToken({ refreshToken: "invalid-token" }),
-    ).resolves.toBe(false);
-  });
-
-  it("does not reissue an access token without a session id", async () => {
     jest.spyOn(jwtUtils, "verifyJwt").mockReturnValue({
       valid: true,
       expired: false,
-      decoded: { sub: new mongoose.Types.ObjectId().toString() },
+      decoded: {
+        sub: userId.toString(),
+        session: sessionId,
+      },
     });
+
+    const findByIdSpy = jest
+      .spyOn(sessionModel, "findById")
+      .mockResolvedValue(null);
+
+    // Missing session
+    await expect(
+      reIssueAccessToken({ refreshToken: "refresh-token" }),
+    ).resolves.toBe(false);
+
+    // Existing but revoked session
+    findByIdSpy.mockResolvedValue({
+      _id: sessionId,
+      user: userId,
+      valid: false,
+    } as never);
 
     await expect(
       reIssueAccessToken({ refreshToken: "refresh-token" }),
     ).resolves.toBe(false);
+
+    expect(findByIdSpy).toHaveBeenCalledTimes(2);
   });
+
+  it.each([
+    ["missing sub", { session: "session-123" }],
+    ["missing session", { sub: "user-123" }],
+    ["empty sub", { sub: "", session: "session-123" }],
+    ["empty session", { sub: "user-123", session: "" }],
+    ["non-string sub", { sub: 123, session: "session-123" }],
+    ["non-string session", { sub: "user-123", session: 123 }],
+  ])(
+    "does not reissue an access token with %s",
+    async (_description, payload) => {
+      const findByIdSpy = jest.spyOn(sessionModel, "findById");
+
+      jest.spyOn(jwtUtils, "verifyJwt").mockReturnValue({
+        valid: true,
+        expired: false,
+        decoded: payload,
+      });
+
+      await expect(
+        reIssueAccessToken({ refreshToken: "refresh-token" }),
+      ).resolves.toBe(false);
+
+      expect(findByIdSpy).not.toHaveBeenCalled();
+    },
+  );
 
   it("does not reissue an access token for a missing or revoked session", async () => {
     const sessionId = new mongoose.Types.ObjectId().toString();
