@@ -94,4 +94,88 @@ describe("deserializeUser", () => {
     expect(res.locals.user).toBeUndefined();
     expect(next).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    {
+      description: "missing sub",
+      payload: { role: "student", session: "session-123" },
+    },
+    {
+      description: "missing session",
+      payload: { sub: "user-123", role: "student" },
+    },
+    {
+      description: "invalid role",
+      payload: { sub: "user-123", role: "superadmin", session: "session-123" },
+    },
+    {
+      description: "empty sub",
+      payload: { sub: "", role: "student", session: "session-123" },
+    },
+    {
+      description: "empty session",
+      payload: { sub: "user-123", role: "student", session: "" },
+    },
+  ])("rejects an access token with $description", async ({ payload }) => {
+    const accessTokenReq = {
+      cookies: {
+        accessToken: "malformed-access-token",
+      },
+    } as unknown as Request;
+
+    mockVerifyJwt.mockReturnValue({ decoded: payload });
+
+    await deserializeUser(accessTokenReq, res, next);
+
+    expect(mockIsSessionValid).not.toHaveBeenCalled();
+    expect(res.locals.user).toBeUndefined();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("attaches the user when the access token has valid claims and an active session", async () => {
+    const accessTokenReq = {
+      cookies: {
+        accessToken: "valid-access-token",
+      },
+    } as unknown as Request;
+
+    const payload = {
+      sub: "user-123",
+      role: "student",
+      session: "session-123",
+    };
+
+    mockVerifyJwt.mockReturnValue({ decoded: payload });
+    mockIsSessionValid.mockResolvedValue(true);
+
+    await deserializeUser(accessTokenReq, res, next);
+
+    expect(mockIsSessionValid).toHaveBeenCalledWith("session-123");
+    expect(res.locals.user).toEqual(payload);
+    expect(next).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not authenticate a user when the access token session is invalid", async () => {
+    const accessTokenReq = {
+      cookies: {
+        accessToken: "valid-access-token",
+      },
+    } as unknown as Request;
+
+    const payload = {
+      sub: "user-123",
+      role: "student",
+      session: "session-123",
+    };
+
+    mockVerifyJwt.mockReturnValue({ decoded: payload });
+    mockIsSessionValid.mockResolvedValue(false);
+
+    await deserializeUser(accessTokenReq, res, next);
+
+    expect(mockIsSessionValid).toHaveBeenCalledWith("session-123");
+    expect(res.locals.user).toBeUndefined();
+    expect(mockReIssueAccessToken).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalledTimes(1);
+  });
 });
